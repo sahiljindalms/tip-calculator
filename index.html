@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Tip Calculator</title>
+  <style>
+    :root{--bg:#f7f7fb;--card:#ffffff;--accent:#0a84ff;--muted:#6b7280}
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:var(--bg);margin:0;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:24px}
+    .card{background:var(--card);padding:20px;border-radius:12px;box-shadow:0 6px 18px rgba(10,10,10,0.06);max-width:420px;width:100%}
+    h1{font-size:1.25rem;margin:0 0 12px}
+    label{display:block;font-size:0.9rem;color:var(--muted);margin-bottom:6px}
+    input[type="number"]{width:100%;padding:10px;border:1px solid #e6e7eb;border-radius:8px;font-size:1rem}
+    .tips{display:flex;gap:8px;margin:12px 0}
+    .tip{flex:1;padding:10px;border-radius:8px;background:#f1f5f9;border:1px solid transparent;text-align:center;cursor:pointer}
+    .tip input{display:none}
+    .tip[aria-checked="true"]{background:var(--accent);color:#fff;border-color:rgba(10,132,255,0.2)}
+    .result{display:flex;justify-content:space-between;margin-top:16px;padding-top:12px;border-top:1px dashed #eef2f7}
+    .muted{color:var(--muted);font-size:0.9rem}
+    .big{font-weight:600;font-size:1.1rem}
+    .error{color:#b91c1c;font-size:0.9rem;margin-top:8px}
+    @media (max-width:420px){.card{padding:16px}}
+  </style>
+</head>
+<body>
+  <main class="card" role="main">
+    <h1>Tip Calculator</h1>
+    <form id="tipForm" onsubmit="return false;" novalidate>
+      <div>
+        <label for="bill">Bill amount</label>
+        <input id="bill" name="bill" type="number" step="0.01" min="0" placeholder="0.00" aria-describedby="billDesc" />
+        <div id="billDesc" class="muted">Enter the bill before tip</div>
+      </div>
+
+      <fieldset aria-label="Tip percentage" style="border:none;padding:0;margin:12px 0">
+        <legend class="muted">Tip</legend>
+        <div class="tips" role="radiogroup" aria-labelledby="tipLegend">
+          <label class="tip" role="radio" tabindex="0" data-value="10" aria-checked="false">
+            <input type="radio" name="tip" value="10" />10%
+          </label>
+          <label class="tip" role="radio" tabindex="0" data-value="15" aria-checked="true">
+            <input type="radio" name="tip" value="15" checked />15%
+          </label>
+          <label class="tip" role="radio" tabindex="0" data-value="20" aria-checked="false">
+            <input type="radio" name="tip" value="20" />20%
+          </label>
+        </div>
+      </fieldset>
+
+      <div class="result" aria-live="polite">
+        <div>
+          <div class="muted">Tip</div>
+          <div id="tipAmount" class="big">$0.00</div>
+        </div>
+        <div>
+          <div class="muted">Total</div>
+          <div id="totalAmount" class="big">$0.00</div>
+        </div>
+      </div>
+
+      <div id="error" class="error" role="alert" aria-live="assertive" style="display:none"></div>
+    </form>
+  </main>
+
+  <script>
+    const billInput = document.getElementById('bill');
+    const tipRadios = Array.from(document.querySelectorAll('input[name="tip"]'));
+    const tipLabels = Array.from(document.querySelectorAll('.tip'));
+    const tipAmountEl = document.getElementById('tipAmount');
+    const totalAmountEl = document.getElementById('totalAmount');
+    const errorEl = document.getElementById('error');
+
+    function formatCurrency(v){
+      return '$' + v.toFixed(2);
+    }
+
+    function getSelectedTip(){
+      const r = tipRadios.find(r=>r.checked);
+      return r ? parseFloat(r.value) : 0;
+    }
+
+    function validateBill(v){
+      if (v === '' || v === null) return {valid:false,msg:'Please enter a bill amount.'};
+      const n = Number(v);
+      if (!isFinite(n) || n < 0) return {valid:false,msg:'Enter a valid non-negative number.'};
+      return {valid:true,value:n};
+    }
+
+    function updateUI(){
+      const billVal = billInput.value.trim();
+      const validation = validateBill(billVal);
+      if (!validation.valid){
+        errorEl.style.display = 'block';
+        errorEl.textContent = validation.msg;
+        tipAmountEl.textContent = formatCurrency(0);
+        totalAmountEl.textContent = formatCurrency(0);
+        return;
+      }
+      errorEl.style.display = 'none';
+      const bill = validation.value;
+      const tipPct = getSelectedTip();
+      const tipAmt = bill * (tipPct / 100);
+      const total = bill + tipAmt;
+      tipAmountEl.textContent = formatCurrency(tipAmt);
+      totalAmountEl.textContent = formatCurrency(total);
+    }
+
+    // Wire events
+    billInput.addEventListener('input', updateUI);
+    tipRadios.forEach(r=>r.addEventListener('change', ()=>{
+      updateUI();
+      // reflect aria-checked on labels
+      tipLabels.forEach(lbl=> lbl.setAttribute('aria-checked', lbl.querySelector('input').checked ? 'true' : 'false'));
+    }));
+
+    // Make clicking the label toggle the radio and manage keyboard accessibility
+    tipLabels.forEach(lbl=>{
+      lbl.addEventListener('click', ()=>{
+        const inp = lbl.querySelector('input');
+        inp.checked = true;
+        inp.dispatchEvent(new Event('change', {bubbles:true}));
+      });
+      lbl.addEventListener('keydown', (e)=>{
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); lbl.click(); }
+      });
+    });
+
+    // Initialize display
+    // reflect initial aria-checked state
+    tipLabels.forEach(lbl=> lbl.setAttribute('aria-checked', lbl.querySelector('input').checked ? 'true' : 'false'));
+    updateUI();
+  </script>
+</body>
+</html>
